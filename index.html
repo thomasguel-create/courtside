@@ -273,7 +273,7 @@ body.gmode .crow{grid-template-columns:104px minmax(0,1fr)}
 <script>
 'use strict';
 const KEY='sportbewertung.v1';
-const VERSION='0.19';
+const VERSION='0.20';
 const DATA_V=2;
 const TEMPLATES={
 'Tischtennis':`# Entscheiden
@@ -349,6 +349,40 @@ const TEMPLATES={
 - diskutiert Calls unsachlich | diskutiert Entscheidungen unsachlich
 - respektlos | verhält sich respektlos gegenüber Mit- oder Gegenspielern
 + fair | faires Verhalten (Spirit of the Game)`,
+'Funiño':`# Entscheiden
+- nur ein Tor | spielt nur auf ein Tor, nutzt das zweite Tor nicht
+- dribbelt fest | hält den Ball zu lange, dribbelt sich fest
+- Schuss aus Zone | schießt von außerhalb der Schusszone
++ verlagert | verlagert gezielt auf das freie Tor
+# Ausführen
+- Ballannahme | Ballannahme unsicher, Ball springt weg
+- Pass ungenau | Pässe ungenau
+- Ballverlust | verliert den Ball im Dribbling
++ sicher am Ball | sichere Ballkontrolle und genaue Pässe
+# Freilaufen
+- Rudel am Ball | läuft mit allen zum Ball, keine Breite
+- im Deckungsschatten | steht im Deckungsschatten, nicht anspielbar
+- bleibt stehen | bleibt ohne Ball stehen
++ bietet sich an | bietet sich anspielbar in freien Räumen an
+# Verteidigen
+- Tor offen | lässt das zweite Tor offen
+- schaltet nicht um | schaltet nach Ballverlust nicht um
+- schaut zu | beteiligt sich nicht an der Abwehr
++ verteidigt aktiv | verteidigt aktiv, sichert beide Tore
+# Kooperation
+- spielt nicht ab | spielt nicht ab, sucht nur den eigenen Abschluss
+- übergeht Mitspieler | übergeht schwächere Mitspieler
+- keine Absprache | spricht sich nicht ab, ruft nicht nach dem Ball
+- hält Rotation nicht ein | hält Wechsel und Rotation nicht ein
++ mannschaftsdienlich | spielt mannschaftsdienlich, bezieht alle ein
++ ermutigt | unterstützt und ermutigt Mitspieler
+# Fairplay
+- Foulspiel | foult, steigt zu hart ein
+- meckert | meckert über Mit- oder Gegenspieler
+- beleidigt | beleidigt oder provoziert
+- akzeptiert Entscheidung nicht | akzeptiert Entscheidungen nicht, diskutiert unsachlich
++ fair | faires Verhalten, gesteht eigene Fouls ein
++ löst Konflikte | regelt Streitfälle selbst und fair`,
 'Step-Aerobic':`# Choreografie
 - unter 6 Schrittfolgen | Choreografie mit weniger als 6 Schrittfolgen
 - wenig Variation | wenig Variation in Schritten und Armbewegungen
@@ -420,7 +454,7 @@ function migrateCourse(c){
   c.rec=c.rec&&typeof c.rec==='object'?c.rec:{};
   if(!SCALES[c.scale])c.scale='mss';
   c.klasse=c.klasse||'Kurs';c.sport=c.sport||'Sport';
-  if(c.teamsOn==null)c.teamsOn=/frisbee|ultimate|fu(ß|ss)ball|basketball|handball|volleyball|hockey|rugby|flag|step|aerobic|tanz|choreo/i.test(c.sport+' '+c.title);
+  if(c.teamsOn==null)c.teamsOn=/frisbee|ultimate|fu(ß|ss)ball|funi|basketball|handball|volleyball|hockey|rugby|flag|step|aerobic|tanz|choreo/i.test(c.sport+' '+c.title);
   if(c.sortBy!=='last')c.sortBy='first';
   c.students.forEach(s=>{if(!s.id)s.id=uid();if(s.call==null)s.call='';s.exempt=!!s.exempt;s.first=s.first||'';s.last=s.last||''});
   Object.keys(c.rec).forEach(sid=>{
@@ -774,7 +808,7 @@ function openCourse(edit){
   const from=$('fFrom');
   if(from)from.onchange=()=>{const x=S.courses.find(k=>k.id===from.value);if(!x)return;$('fNames').value=x.students.map(s=>(s.last?s.last+', ':'')+s.first+(s.call?' ['+s.call+']':'')+(s.exempt?' (befreit)':'')).join('\n');if(!$('fKlasse').value)$('fKlasse').value=x.klasse};
   const tpl=$('fTpl');
-  if(tpl)tpl.onchange=()=>{const v=tpl.value;if(/Frisbee|Step/i.test(v))$('fTeams').checked=true;if(v.startsWith('tpl:'))$('fRaster').value=TEMPLATES[v.slice(4)];else{const x=S.courses.find(k=>k.id===v.slice(2));if(x)$('fRaster').value=rasterText(x.raster)}};
+  if(tpl)tpl.onchange=()=>{const v=tpl.value;if(/Frisbee|Step|Funi/i.test(v))$('fTeams').checked=true;if(v.startsWith('tpl:'))$('fRaster').value=TEMPLATES[v.slice(4)];else{const x=S.courses.find(k=>k.id===v.slice(2));if(x)$('fRaster').value=rasterText(x.raster)}};
   $('modal').addEventListener('input',()=>{const e=$('fErr');if(e)e.textContent=''});
 }
 function saveCourse(edit){
