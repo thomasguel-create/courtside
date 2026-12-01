@@ -1,6 +1,6 @@
 {
-  "name": "Sportbewertung",
-  "short_name": "Sportbewertung",
+  "name": "Courtside",
+  "short_name": "Courtside",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

@@ -6,10 +6,10 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="Sportbewertung">
+<meta name="apple-mobile-web-app-title" content="Courtside">
 <meta name="theme-color" content="#ffffff" id="themeColor">
 <script>try{(function(){var t=localStorage.getItem('sportbewertung.theme')||'system';var d=t==='dark'||(t==='system'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.setAttribute('data-theme',d?'dark':'light')})()}catch(e){document.documentElement.setAttribute('data-theme','light')}</script>
-<title>Sportbewertung</title>
+<title>Courtside</title>
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
@@ -240,7 +240,7 @@ body.gmode .crow{grid-template-columns:104px minmax(0,1fr)}
 <body>
 <div id="app">
   <div id="top">
-    <span id="appTitle">Sport<b>bewertung</b></span><button class="btn ghost" id="homeBtn" data-act="home" aria-label="Zur Übersicht">‹</button><span id="courseTitle"></span><span class="seg" id="sibSeg" hidden></span>
+    <span id="appTitle">Court<b>side</b></span><button class="btn ghost" id="homeBtn" data-act="home" aria-label="Zur Übersicht">‹</button><span id="courseTitle"></span><span class="seg" id="sibSeg" hidden></span>
     <span class="cview" style="display:contents"><div class="seg" id="seg"><button data-mode="obs">Beobachten</button><button data-mode="grade">Bewerten</button></div>
     <button class="btn" id="attBtn" data-act="att">Anwesenheit</button><button class="btn" id="teamBtn" data-act="team" hidden>Teams</button></span>
     <span class="grow"></span>
@@ -273,7 +273,7 @@ body.gmode .crow{grid-template-columns:104px minmax(0,1fr)}
 <script>
 'use strict';
 const KEY='sportbewertung.v1';
-const VERSION='0.17';
+const VERSION='0.18';
 const DATA_V=2;
 const TEMPLATES={
 'Tischtennis':`# Entscheiden
@@ -543,7 +543,7 @@ function render(){
   document.querySelectorAll('#attSeg button').forEach(b=>b.classList.toggle('on',b.dataset.att===ui.attSub));
   $('attText').textContent=ui.attSub==='mark'?'Merkhilfe am '+fmtDate(today())+': Person antippen, dann Kleidung und Farbe wählen (gilt nur heute).':'Anwesenheit am '+fmtDate(today())+': Fehlende antippen, nochmal tippen = doch da.';
   renderMarkSheet(home?null:c);
-  $('foot').textContent='Sportbewertung v'+VERSION+' · Daten nur auf diesem Gerät · Letzte Sicherung: '+(S.backupAt?fmtTime(S.backupAt):'noch keine');
+  $('foot').textContent='Courtside v'+VERSION+' · Daten nur auf diesem Gerät · Letzte Sicherung: '+(S.backupAt?fmtTime(S.backupAt):'noch keine');
   renderStatus();
   if(home){renderHome();return}
   const cur=c.students.find(s=>s.id===ui.cur);
@@ -921,7 +921,7 @@ function saveDoc(){
   const html=`<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Bewertung ${esc(c.sport)} ${esc(c.klasse)}</title><style>body{margin:0;background:#fff}${css}</style></head><body><div class="doc">${docHtml(c)}</div></body></html>`;
   exportFile(`Bewertung ${c.sport} ${c.klasse}.html`,html,'text/html','html');
 }
-function closePrint(){$('print').hidden=true;$('print').innerHTML='';$('app').hidden=false;document.title='Sportbewertung'}
+function closePrint(){$('print').hidden=true;$('print').innerHTML='';$('app').hidden=false;document.title='Courtside'}
 
 /* ---------- Bedienung ---------- */
 function step(dir){
