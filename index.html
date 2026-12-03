@@ -195,6 +195,13 @@ body.gmode .crow{grid-template-columns:104px minmax(0,1fr)}
 
 #modal{position:fixed;inset:0;background:var(--scrim);z-index:50;display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:24px 12px}
 .mbox{background:var(--surface);color:var(--text);border-radius:8px;padding:20px 22px;width:100%;max-width:820px;box-shadow:var(--shadow)}
+.drw{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 18px;margin:12px 0}
+.drw div{display:flex;align-items:baseline;gap:10px;font-size:20px;padding:8px 10px;border:1px solid var(--line);border-radius:6px;color:var(--text)}
+.drw b{color:var(--accent);min-width:42px}
+.drw small{font-size:14px;color:var(--muted)}
+.dctl{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.dctl .n{font-size:24px;font-weight:700;min-width:36px;text-align:center;color:var(--text)}
+@media(max-width:700px){.drw{grid-template-columns:1fr}}
 .mbox h2{margin:0 0 14px;font-size:19px;color:var(--text)}
 .mbox label{display:block;font-size:13px;color:var(--muted);margin-bottom:12px}
 .mbox input,.mbox select,.mbox textarea{display:block;width:100%;margin-top:4px;font-size:16px;padding:8px 10px;border:1px solid var(--line);border-radius:4px;background:var(--input);color:var(--text)}
@@ -250,7 +257,7 @@ body.gmode .crow{grid-template-columns:104px minmax(0,1fr)}
     <button class="btn icon" data-act="theme" id="themeBtn" aria-label="Darstellung wechseln"></button>
     <div class="mwrap"><button class="btn icon" data-act="menu" aria-label="Menü">☰</button><div id="menu" hidden></div></div>
   </div>
-  <div id="attBar" hidden><span id="attSeg"><button data-att="absent">Fehlt</button><button data-att="mark">Merkhilfe</button></span><span id="attText"></span><span class="grow"></span><button class="btn primary" data-act="attDone">Fertig</button></div>
+  <div id="attBar" hidden><span id="attSeg"><button data-att="absent">Fehlt</button><button data-att="mark">Merkhilfe</button></span><span id="attText"></span><span class="grow"></span><button class="btn" data-act="draw">Startplätze losen</button><button class="btn primary" data-act="attDone">Fertig</button></div>
   <div id="teamBar" hidden></div>
   <div id="playBar" hidden></div>
   <div id="home" hidden></div>
@@ -273,7 +280,7 @@ body.gmode .crow{grid-template-columns:104px minmax(0,1fr)}
 <script>
 'use strict';
 const KEY='sportbewertung.v1';
-const VERSION='0.20';
+const VERSION='0.21';
 const DATA_V=2;
 const TEMPLATES={
 'Tischtennis':`# Entscheiden
@@ -765,7 +772,7 @@ if(mq&&mq.addEventListener)mq.addEventListener('change',applyTheme);
 function renderMenu(){
   const c=course();
   const inCourse=c&&ui.view==='course';
-  let h=inCourse?'<button data-act="home">‹ Zur Übersicht</button><button data-act="edit">Bewertung bearbeiten (Namen, Raster, Skala)</button><hr>':'<button data-act="new">+ Neue Bewertung</button><hr>';
+  let h=inCourse?'<button data-act="home">‹ Zur Übersicht</button><button data-act="edit">Bewertung bearbeiten (Namen, Raster, Skala)</button><button data-act="draw">Startplätze losen (Kaiserturnier)</button><hr>':'<button data-act="new">+ Neue Bewertung</button><hr>';
   if(inCourse)h+=''
     +'<button data-act="backup">Sichern (alle Kurse)</button><button data-act="restore">Datei einlesen …</button><hr>'
     +'<button data-act="print">Druckansicht / PDF</button><button data-act="copyAll">Dokumentation als Text kopieren</button><button data-act="csv">Noten als CSV</button><button data-act="courseFile">Kursdatei exportieren</button>';
@@ -775,6 +782,35 @@ function renderMenu(){
   $('menu').innerHTML=h;
 }
 
+/* ---------- Startplätze losen ---------- */
+function drawPool(c){return c.students.filter(s=>!s.exempt&&!isAbsent(c,s))}
+function drawLabel(c,s){const n=callName(s);const dup=c.students.filter(x=>x!==s&&callName(x)===n).length;return dup&&s.last?n+' '+s.last[0]+'.':n}
+function doDraw(c){
+  const n=Math.max(1,c.tables||6),pool=drawPool(c).map(s=>s.id);
+  for(let i=pool.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]]}
+  const used=Math.min(n,Math.floor(pool.length/2))||1,t=[];
+  for(let i=0;i<used;i++)t.push(pool.slice(i*2,i*2+2));
+  const rest=pool.slice(used*2);
+  if(rest.length===1)t[used-1].push(rest.shift());
+  c.draws=c.draws||{};c.draws[today()]={tables:n,at:Date.now(),t,wait:rest};persist();
+}
+function openDraw(){
+  const c=course();if(!c)return;if(!c.tables)c.tables=6;
+  const d=(c.draws||{})[today()],nm=id=>{const s=c.students.find(x=>x.id===id);return s?esc(drawLabel(c,s)):'?'};
+  const pool=drawPool(c),out=c.students.filter(s=>s.exempt||isAbsent(c,s));
+  let list='';
+  if(d){list='<div class="drw">'+d.t.map((p,i)=>`<div><b>P${i+1}</b><span>${p.slice(0,2).map(nm).join(' – ')}${p[2]?` <small>+ ${nm(p[2])} (wechselt ein)</small>`:''}</span></div>`).join('')+'</div>'
+    +(d.wait.length?`<p style="font-size:16px;color:var(--text)">Warten an Platte ${d.t.length}: ${d.wait.map(nm).join(', ')}</p>`:'')
+    +`<p class="hint">Gelost am ${fmtTime(d.at)}${d.tables>d.t.length?` · genutzt: ${d.t.length} von ${d.tables} Platten`:''}</p>`}
+  else list='<p style="margin:18px 0;color:var(--muted)">Noch nicht gelost. Erst Anwesenheit prüfen, dann „Losen“.</p>';
+  $('modal').innerHTML=`<div class="mbox"><h2>Startplätze losen</h2>
+    <div class="dctl"><span style="color:var(--muted)">Platten</span><button class="btn" data-act="drawMinus">−</button><span class="n">${c.tables}</span><button class="btn" data-act="drawPlus">+</button>
+    <span class="grow"></span><span style="color:var(--muted)">${pool.length} dabei</span><button class="btn primary" data-act="drawGo">${d?'Neu losen':'Losen'}</button></div>
+    ${list}
+    ${out.length?`<p class="hint">Nicht dabei: ${out.map(s=>esc(drawLabel(c,s))+(s.exempt?' (befreit)':'')).join(', ')}</p>`:''}
+    <div class="mact"><span class="grow"></span><button class="btn" data-act="closeModal">Schließen</button></div></div>`;
+  $('modal').hidden=false;
+}
 /* ---------- Kurs anlegen / bearbeiten ---------- */
 function openCourse(edit){
   const c=edit?course():null;
@@ -1025,6 +1061,10 @@ document.addEventListener('click',e=>{
     case 'edit':openCourse(true);break;
     case 'saveCourse':saveCourse(a.dataset.edit==='1');break;
     case 'closeModal':closeModal();break;
+    case 'draw':openDraw();break;
+    case 'drawMinus':{const c=course();c.tables=Math.max(1,(c.tables||6)-1);persist();openDraw();break}
+    case 'drawPlus':{const c=course();c.tables=Math.min(30,(c.tables||6)+1);persist();openDraw();break}
+    case 'drawGo':{const c=course();const d=(c.draws||{})[today()];if(d&&!confirm('Neu losen? Die bisherige Auslosung von heute wird ersetzt.'))break;doDraw(c);openDraw();break}
     case 'delRow':{const tr=a.closest('tr');tr.classList.toggle('del');a.textContent=tr.classList.contains('del')?'↺':'✕';break}
     case 'delCourse':{const c=course();if(confirm(`Bewertung „${c.title}“ wirklich löschen?\nTipp: vorher „Kursdatei exportieren“ und „Druckansicht / PDF“ zur Archivierung.`)){S.courses=S.courses.filter(x=>x.id!==c.id);S.active=null;ui.view='home';ui.cur=null;ui.undo=ui.undo.filter(u=>u.cid!==c.id);persist();closeModal();render();toast('Bewertung gelöscht')}break}
     case 'att':if(!course())break;if(ui.mode==='att')ui.mode=ui.prevMode;else{if(!OVERLAY.includes(ui.mode))ui.prevMode=ui.mode;ui.mode='att'}render();break;
