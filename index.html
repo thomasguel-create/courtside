@@ -150,6 +150,19 @@ button{cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:tran
 .srow .clab{color:var(--pos-text)}
 .srow .tb.pos{flex:1 1 auto;min-width:auto;height:52px;padding:0 8px 0 15px;white-space:normal;line-height:1.15;font-size:15px}
 body.gmode .srow .tb.pos{height:auto;min-height:46px;padding-top:3px;padding-bottom:3px;font-size:13px}
+.tb.old{border:2px dashed var(--neg-line)}
+.tb.pos.old{border-color:var(--pos-line)}
+.tb .tn{position:absolute;top:-8px;right:-5px;z-index:2;font-size:12px;font-weight:700;min-width:20px;height:20px;line-height:17px;padding:0 5px;border-radius:10px;background:var(--surface);border:1.5px solid var(--neg-line);color:var(--neg-text);letter-spacing:.5px;pointer-events:none}
+.tb.pos .tn{border-color:var(--pos-line);color:var(--pos-text)}
+.citems{padding-top:3px}
+#termSeg{margin-left:0}
+body.multi .prog i{display:none}
+body.multi .seg button{padding:0 10px}
+#gradeP .gt{display:flex;gap:4px;margin-bottom:8px}
+#gradeP .gt button{flex:1;height:34px;border:1px solid var(--btn-line);border-radius:4px;background:var(--btn);color:var(--muted);font-size:14px;font-weight:500}
+#gradeP .gt button.on{background:var(--sel);color:var(--sel-text)}
+#gradeP .gsum{font-size:13px;color:var(--muted);margin-bottom:8px;line-height:1.5}
+#gradeP .gsum b{color:var(--text)}
 .tb.flash{background:#fff1b8!important;border-color:#e0b000!important;color:#5a4300!important}
 .orph{padding:8px 10px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);font-size:13px;color:var(--muted);display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .orph .tb{flex:0 0 auto;height:32px!important;font-size:13px!important;padding:0 10px 0 18px!important}
@@ -248,7 +261,7 @@ body.gmode .crow{grid-template-columns:104px minmax(0,1fr)}
 <div id="app">
   <div id="top">
     <span id="appTitle">Court<b>side</b> 🏀</span><button class="btn ghost" id="homeBtn" data-act="home" aria-label="Zur Übersicht">‹</button><span id="courseTitle"></span><span class="seg" id="sibSeg" hidden></span>
-    <span class="cview" style="display:contents"><div class="seg" id="seg"><button data-mode="obs">Beobachten</button><button data-mode="grade">Bewerten</button></div>
+    <span class="cview" style="display:contents"><div class="seg" id="seg"><button data-mode="obs">Beobachten</button><button data-mode="grade">Bewerten</button></div><div class="seg" id="termSeg" hidden></div>
     <button class="btn" id="attBtn" data-act="att">Anwesenheit</button><button class="btn" id="teamBtn" data-act="team" hidden>Teams</button></span>
     <span class="grow"></span>
     <div class="prog cview"><span class="pn" id="statN"></span><span class="pl" id="statL"></span><i><b id="bar"></b></i></div>
@@ -280,7 +293,7 @@ body.gmode .crow{grid-template-columns:104px minmax(0,1fr)}
 <script>
 'use strict';
 const KEY='sportbewertung.v1';
-const VERSION='0.21';
+const VERSION='0.22';
 const DATA_V=2;
 const TEMPLATES={
 'Tischtennis':`# Entscheiden
@@ -463,6 +476,7 @@ function migrateCourse(c){
   c.klasse=c.klasse||'Kurs';c.sport=c.sport||'Sport';
   if(c.teamsOn==null)c.teamsOn=/frisbee|ultimate|fu(ß|ss)ball|funi|basketball|handball|volleyball|hockey|rugby|flag|step|aerobic|tanz|choreo/i.test(c.sport+' '+c.title);
   if(c.sortBy!=='last')c.sortBy='first';
+  c.termN=Math.max(1,parseInt(c.termN)||1);c.term=Math.min(Math.max(1,parseInt(c.term)||c.termN),c.termN);
   c.students.forEach(s=>{if(!s.id)s.id=uid();if(s.call==null)s.call='';s.exempt=!!s.exempt;s.first=s.first||'';s.last=s.last||''});
   Object.keys(c.rec).forEach(sid=>{
     const r=Object.assign(blankRec(),c.rec[sid]||{});
@@ -527,6 +541,28 @@ function parseNames(txt){
   }).filter(s=>s.first||s.last);
 }
 const tagId=(cr,i)=>cr.name+'::'+i.k;
+const tR=t=>t.r||1;
+const termN=c=>c.termN||1;
+const curT=c=>Math.min(c.term||termN(c),termN(c));
+const multi=c=>termN(c)>1;
+const curTags=(c,r)=>r.tags.filter(t=>tR(t)===curT(c));
+function gTarget(c){return multi(c)&&ui.gTarget==='final'?'final':(multi(c)?'term':'final')}
+function gVal(c,r){if(gTarget(c)==='final')return r.grade;return (r.gr||{})[curT(c)]??null}
+function startTerm(c){
+  const n=termN(c);
+  if(!confirm(`Termin ${n+1} starten?\n\nAlles bisher Markierte bleibt als Termin ${n} sichtbar (gestrichelt). Du markierst ab jetzt neu.`))return;
+  Object.values(c.rec).forEach(r=>{r.gr=r.gr||{};r.grAt=r.grAt||{};if(n===1&&r.grade!=null&&r.gr[1]==null){r.gr[1]=r.grade;r.grAt[1]=r.gradeAt;r.grade=null;r.gradeAt=null}});
+  c.termN=n+1;c.term=n+1;ui.gTarget='term';ui.undo=[];persist();render();toast('Termin '+(n+1)+' gestartet');
+}
+function dropTerm(c){
+  const n=termN(c);if(n<2)return;
+  const used=Object.values(c.rec).some(r=>r.tags.some(t=>tR(t)===n)||(r.gr||{})[n]!=null);
+  if(used){alert(`Termin ${n} enthält schon Einträge und kann nicht entfernt werden. Einzelne Markierungen löschst du mit langem Drücken.`);return}
+  if(!confirm(`Leeren Termin ${n} entfernen?`))return;
+  c.termN=n-1;c.term=n-1;
+  if(n===2)Object.values(c.rec).forEach(r=>{if(r.gr&&r.gr[1]!=null&&r.grade==null){r.grade=r.gr[1];r.gradeAt=(r.grAt||{})[1]||null;delete r.gr[1]}});
+  ui.undo=[];persist();render();toast('Termin '+n+' entfernt');
+}
 const gradeRow=(c,g)=>SCALES[c.scale].rows.findIndex(r=>r.includes(g));
 const gradeText=(c,g)=>c.scale==='mss'?g+' Punkte':'Note '+g;
 const callName=s=>s.call||(s.first||s.last).split(/\s+/)[0];
@@ -534,14 +570,14 @@ function isAbsent(c,s){return rec(c,s.id).absent.includes(today())}
 function benched(c,s){if(!c.teamsOn||ui.mode!=='obs')return false;const pl=playingToday(c);if(!pl.length)return false;return !pl.includes(teamsToday(c)[s.id])}
 const eligible=(c,s)=>s&&!s.exempt&&!isAbsent(c,s)&&!benched(c,s);
 const activeCount=(c,s)=>s&&!s.exempt&&!isAbsent(c,s);
-function grouped(c,r){
+function grouped(c,r,term){
   const order=c.raster.map(x=>x.name),groups={};
-  r.tags.forEach(t=>{(groups[t.c]=groups[t.c]||[]).push(t)});
+  r.tags.filter(t=>term==null||tR(t)===term).forEach(t=>{(groups[t.c]=groups[t.c]||[]).push(t)});
   const names=[...order.filter(n=>groups[n]),...Object.keys(groups).filter(n=>!order.includes(n))];
   return names.map(n=>({name:n,items:[...groups[n].filter(i=>!i.pos),...groups[n].filter(i=>i.pos)]}));
 }
-function obsLabel(r,pre){const d=obsDays(r);return d.length===1&&d[0]==='Datum unbekannt'?'Beobachtungsdatum unbekannt':pre+d.join(', ')}
-function obsDays(r){return [...new Set(r.tags.map(t=>t.at?dayKey(t.at):'unbekannt'))].sort().map(d=>d==='unbekannt'?'Datum unbekannt':fmtDate(d))}
+function obsLabel(r,pre,term){const d=obsDays(r,term);return d.length===1&&d[0]==='Datum unbekannt'?'Beobachtungsdatum unbekannt':pre+d.join(', ')}
+function obsDays(r,term){return [...new Set(r.tags.filter(t=>term==null||tR(t)===term).map(t=>t.at?dayKey(t.at):'unbekannt'))].sort().map(d=>d==='unbekannt'?'Datum unbekannt':fmtDate(d))}
 
 /* ---------- Rückgängig ---------- */
 function snap(){const c=course();if(!c)return;ui.undo.push({cid:c.id,rec:JSON.stringify(c.rec),cur:ui.cur});if(ui.undo.length>60)ui.undo.shift()}
@@ -574,6 +610,9 @@ function render(){
     if(sib.length>1){$('courseTitle').textContent='';$('sibSeg').innerHTML=sib.map(x=>`<button data-sib="${x.id}" class="${x.id===c.id?'on':''}">${esc(x.sport)}</button>`).join('');$('sibSeg').hidden=false}
     else{$('courseTitle').textContent=c.title;$('sibSeg').hidden=true}
   }else $('sibSeg').hidden=true;
+  const ts=$('termSeg');
+  document.body.classList.toggle('multi',!home&&multi(c));
+  if(!home&&multi(c)){ts.innerHTML=Array.from({length:termN(c)},(_,i)=>`<button data-term="${i+1}" class="${i+1===curT(c)?'on':''}">T${i+1}</button>`).join('');ts.hidden=false}else ts.hidden=true;
   if(home&&OVERLAY.includes(ui.mode))ui.mode=ui.prevMode;
   document.querySelectorAll('#seg button').forEach(b=>b.classList.toggle('on',b.dataset.mode===(OVERLAY.includes(ui.mode)?ui.prevMode:ui.mode)));
   $('teamBtn').hidden=!(c&&c.teamsOn);$('teamBtn').classList.toggle('on',ui.mode==='team');
@@ -688,9 +727,9 @@ function renderNames(c){
     else if(abs){cls+=' off';sub='fehlt heute'}
     if(!s.exempt){
       if(ui.mode==='grade'){
-        if(r.grade!=null){const col=GCOL[gradeRow(c,r.grade)]||['#e8edf3','#3b4757'];badge=`<span class="badge" style="background:${col[0]};color:${col[1]}">${esc(r.grade.replace('-','−'))}</span>`}
+        const gv=gVal(c,r);if(gv!=null){const col=GCOL[gradeRow(c,gv)]||['#e8edf3','#3b4757'];badge=`<span class="badge" style="background:${col[0]};color:${col[1]}">${esc(gv.replace('-','−'))}</span>`}
         else if(!abs)badge='<span class="badge">–</span>';
-      }else if(!abs||r.tags.length)badge=`<span class="badge">${r.tags.length}</span>`;
+      }else{const nT=curTags(c,r).length;if(!abs||nT)badge=`<span class="badge">${nT}</span>`}
     }
     const tm=c.teamsOn?tt[s.id]:null;
     if(tm&&TEAMS[tm])cls+=' tm';
@@ -703,7 +742,7 @@ function renderNames(c){
   }).join('');
   $('names').querySelectorAll('.fn').forEach(el=>{if(el.scrollWidth>el.clientWidth){el.classList.add('long');if(el.scrollWidth>el.clientWidth){el.classList.remove('long');el.classList.add('xlong')}}});
   const act=c.students.filter(s=>activeCount(c,s));
-  const done=ui.mode==='grade'?act.filter(s=>rec(c,s.id).grade!=null).length:act.filter(s=>rec(c,s.id).tags.length).length;
+  const done=ui.mode==='grade'?act.filter(s=>gVal(c,rec(c,s.id))!=null).length:act.filter(s=>curTags(c,rec(c,s.id)).length).length;
   $('statN').textContent=done+'/'+act.length;$('statL').innerHTML=ui.mode==='grade'?'bewertet':'mit<br>Eintrag';
   $('bar').style.width=(act.length?Math.round(done/act.length*100):0)+'%';
 }
@@ -713,28 +752,34 @@ function renderMain(c){
   $('gradeP').hidden=!grade||!s;$('note').hidden=!grade||!s;
   if(!s){$('who').innerHTML='<span class="info">Niemand auswählbar – alle befreit oder heute abwesend.</span>';$('crit').innerHTML='';return}
   const r=rec(c,s.id);
-  const info=[r.tags.length+(r.tags.length===1?' Beobachtung':' Beobachtungen')];
-  if(r.grade!=null)info.push(gradeText(c,r.grade));
+  const ct=curTags(c,r),info=[(multi(c)?'T'+curT(c)+': ':'')+ct.length+(ct.length===1?' Beobachtung':' Beobachtungen')];
+  if(r.grade!=null)info.push((multi(c)?'Endnote ':'')+gradeText(c,r.grade));
   $('who').innerHTML=(grade?'<button class="btn" data-act="prev" aria-label="Vorherige Person">◀</button>':'')
     +`<span class="nm">${esc(s.first)} ${esc(s.last)}</span><span class="info">${esc(info.join(' · '))}</span>`
     +(grade?'<span class="grow"></span><button class="btn" data-act="copyOne">Text kopieren</button><button class="btn" data-act="next" aria-label="Nächste Person">▶</button>':'<span class="hint">Antippen = notieren · gedrückt halten = entfernen</span>');
-  const have=new Set(r.tags.map(t=>t.id)),known=new Set();
-  const btn=(cr,i)=>{const id=tagId(cr,i);known.add(id);return `<button class="tb ${i.pos?'pos':'neg'}${have.has(id)?' on':''}" data-tag="${esc(id)}" title="${esc(i.t)}">${esc(i.k).replace(/\//g,'/&#8203;')}</button>`};
+  const have=new Set(ct.map(t=>t.id)),known=new Set(),mt=multi(c),terms={};
+  if(mt)r.tags.forEach(t=>{(terms[t.id]=terms[t.id]||new Set()).add(tR(t))});
+  const btn=(cr,i)=>{const id=tagId(cr,i);known.add(id);const on=have.has(id),tn=terms[id]?[...terms[id]].sort((a,b)=>a-b):[];
+    return `<button class="tb ${i.pos?'pos':'neg'}${on?' on':''}${!on&&tn.length?' old':''}" data-tag="${esc(id)}" title="${esc(i.t)}">${esc(i.k).replace(/\//g,'/&#8203;')}${tn.length?`<span class="tn">${tn.join(' ')}</span>`:''}</button>`};
   let h=c.raster.filter(cr=>cr.items.some(i=>!i.pos)).map(cr=>`<div class="crow"><div class="clab">${esc(cr.name)}</div><div class="citems">${cr.items.filter(i=>!i.pos).map(i=>btn(cr,i)).join('')}</div></div>`).join('');
   const pos=c.raster.flatMap(cr=>cr.items.filter(i=>i.pos).map(i=>btn(cr,i)));
   if(pos.length)h+=`<div class="crow srow"><div class="clab">Stärken</div><div class="citems" style="--n:${pos.length}">${pos.join('')}</div></div>`;
-  const orph=r.tags.filter(t=>!known.has(t.id));
+  const orph=ct.filter(t=>!known.has(t.id));
   if(orph.length)h+=`<div class="orph"><span>Aus früherem Raster:</span>${orph.map(t=>`<button class="tb ${t.pos?'pos':'neg'} on" data-orph="${esc(t.id)}" title="${grade?'Antippen zum Entfernen':''}">${esc(t.k)}</button>`).join('')}</div>`;
   $('crit').innerHTML=h;
   $('crit').classList.toggle('dense',c.raster.filter(cr=>cr.items.some(i=>!i.pos)).length>4);
   fitCrit();
   if(grade){
     if(document.activeElement!==$('note'))$('note').value=r.note||'';
-    $('gradeP').innerHTML=`<div class="gh">${esc(SCALES[c.scale].label)}<br>Nochmal tippen = Note löschen</div><div class="ggrid">`+
+    const gv=gVal(c,r),fin=gTarget(c)==='final',gr=r.gr||{},grAt=r.grAt||{};
+    const head=mt?`<div class="gt"><button data-gt="term" class="${fin?'':'on'}">Note T${curT(c)}</button><button data-gt="final" class="${fin?'on':''}">Endnote</button></div>`
+      +`<div class="gsum">${Array.from({length:termN(c)},(_,i)=>`T${i+1}: <b>${gr[i+1]!=null?esc(gr[i+1].replace('-','−')):'–'}</b>`).join(' · ')}<br>Endnote: <b>${r.grade!=null?esc(r.grade.replace('-','−')):'–'}</b></div>`:'';
+    const at=fin?r.gradeAt:grAt[curT(c)];
+    $('gradeP').innerHTML=head+`<div class="gh">${esc(SCALES[c.scale].label)}<br>Nochmal tippen = Note löschen</div><div class="ggrid">`+
       SCALES[c.scale].rows.map((row,ri)=>{
-        const cells=row.map(g=>`<button class="g${r.grade===g?' on':''}${r.grade!=null&&r.grade!==g?' dim':''}" data-grade="${esc(g)}" style="background:${GCOL[ri][0]};color:${GCOL[ri][1]}">${esc(g.replace('-','−'))}</button>`);
+        const cells=row.map(g=>`<button class="g${gv===g?' on':''}${gv!=null&&gv!==g?' dim':''}" data-grade="${esc(g)}" style="background:${GCOL[ri][0]};color:${GCOL[ri][1]}">${esc(g.replace('-','−'))}</button>`);
         return row.length===1?'<span></span>'+cells[0]+'<span></span>':cells.join('');
-      }).join('')+'</div>'+(r.gradeAt?`<div class="gmeta">Note vergeben am ${fmtTs(r.gradeAt)}</div>`:'');
+      }).join('')+'</div>'+(at?`<div class="gmeta">${mt?(fin?'Endnote':'Note T'+curT(c))+' vergeben':'Note vergeben'} am ${fmtTs(at)}</div>`:'');
   }
 }
 let fitK=1;
@@ -772,7 +817,7 @@ if(mq&&mq.addEventListener)mq.addEventListener('change',applyTheme);
 function renderMenu(){
   const c=course();
   const inCourse=c&&ui.view==='course';
-  let h=inCourse?'<button data-act="home">‹ Zur Übersicht</button><button data-act="edit">Bewertung bearbeiten (Namen, Raster, Skala)</button><button data-act="draw">Startplätze losen (Kaiserturnier)</button><hr>':'<button data-act="new">+ Neue Bewertung</button><hr>';
+  let h=inCourse?'<button data-act="home">‹ Zur Übersicht</button><button data-act="edit">Bewertung bearbeiten (Namen, Raster, Skala)</button><button data-act="draw">Startplätze losen (Kaiserturnier)</button>'+`<button data-act="newTerm">Neuen Prüftermin starten (Termin ${termN(c)+1})</button>`+(multi(c)?`<button data-act="dropTerm">Leeren Termin ${termN(c)} entfernen</button>`:'')+'<hr>':'<button data-act="new">+ Neue Bewertung</button><hr>';
   if(inCourse)h+=''
     +'<button data-act="backup">Sichern (alle Kurse)</button><button data-act="restore">Datei einlesen …</button><hr>'
     +'<button data-act="print">Druckansicht / PDF</button><button data-act="copyAll">Dokumentation als Text kopieren</button><button data-act="csv">Noten als CSV</button><button data-act="courseFile">Kursdatei exportieren</button>';
@@ -867,7 +912,7 @@ function saveCourse(edit){
   if(edit){
     const withData=removed.filter(s=>{const r=old.rec[s.id];return r&&(r.tags.length||r.grade!=null||r.note)});
     if(withData.length&&!confirm(`${withData.map(s=>s.first+' '+s.last).join(', ')} ${withData.length>1?'haben':'hat'} bereits Beobachtungen oder Noten. Wirklich aus dem Kurs entfernen? Die Daten werden gelöscht.`))return;
-    if(scale!==old.scale){const n=Object.values(old.rec).filter(r=>r.grade!=null).length;if(n&&!confirm(`Die Skala ändert sich. ${n} vergebene Note(n) passen nicht zur neuen Skala und werden gelöscht. Fortfahren?`))return;Object.values(old.rec).forEach(r=>{r.grade=null;r.gradeAt=null})}
+    if(scale!==old.scale){const n=Object.values(old.rec).filter(r=>r.grade!=null).length;if(n&&!confirm(`Die Skala ändert sich. ${n} vergebene Note(n) passen nicht zur neuen Skala und werden gelöscht. Fortfahren?`))return;Object.values(old.rec).forEach(r=>{r.grade=null;r.gradeAt=null;r.gr={};r.grAt={}})}
     removed.forEach(s=>delete old.rec[s.id]);
     Object.assign(old,{title,klasse,sport,scale,students,raster,teamsOn:$('fTeams').checked,sortBy:$('fSort').value});
   }else{
@@ -940,11 +985,21 @@ function docText(c,s){
   const r=rec(c,s.id);
   let t=`${s.last}${s.last?', ':''}${s.first} – ${s.exempt?'befreit':(r.grade!=null?gradeText(c,r.grade):'noch keine Note')} (${c.title})`;
   if(s.exempt)return t;
-  if(r.gradeAt)t+=`\nNote vergeben am ${fmtTs(r.gradeAt)}`;
+  if(r.gradeAt)t+=`\n${multi(c)?'Endnote':'Note'} vergeben am ${fmtTs(r.gradeAt)}`;
+  if(multi(c)){
+    const gr=r.gr||{};
+    for(let n=1;n<=termN(c);n++){
+      const tg=r.tags.filter(x=>tR(x)===n);
+      t+=`\n\nTermin ${n} – ${gr[n]!=null?gradeText(c,gr[n]):'keine Note'}${tg.length?' ('+obsLabel(r,'beobachtet am ',n)+')':''}`;
+      const gs=grouped(c,r,n);if(!gs.length)t+='\nkeine Beobachtungen';
+      gs.forEach(g=>{t+='\n'+g.name+': '+g.items.map(i=>(i.pos?'+ ':'')+i.t).join('; ')});
+    }
+  }else{
   if(r.tags.length)t+='\n'+obsLabel(r,'Beobachtet am: ');
   const gs=grouped(c,r);
   if(!gs.length)t+='\nkeine Beobachtungen dokumentiert';
   gs.forEach(g=>{t+='\n'+g.name+': '+g.items.map(i=>(i.pos?'+ ':'')+i.t).join('; ')});
+  }
   if(r.note)t+='\nAnmerkung: '+r.note;
   if(r.absent.length)t+='\nFehlte am: '+r.absent.map(fmtDate).join(', ');
   return t;
@@ -956,10 +1011,12 @@ async function copyText(txt,msg){
 }
 function csv(){
   const c=course();
-  const rows=[['Nachname','Vorname',c.scale==='mss'?'Punkte':'Note','Note vergeben am','Beobachtet am','Defizite','Stärken','Anmerkung','Fehlte am']];
+  const mt=multi(c),N=termN(c),TN=Array.from({length:N},(_,i)=>i+1);
+  const rows=[['Nachname','Vorname',(mt?'Endnote ':'')+(c.scale==='mss'?'Punkte':'Note'),...(mt?TN.map(n=>'T'+n):[]),'Note vergeben am','Beobachtet am','Defizite','Stärken','Anmerkung','Fehlte am']];
+  const lst=(r,pos)=>mt?TN.map(n=>{const it=grouped(c,r,n).flatMap(x=>x.items).filter(i=>!!i.pos===pos);return it.length?'T'+n+': '+it.map(i=>i.t).join('; '):''}).filter(Boolean).join(' | '):grouped(c,r).flatMap(x=>x.items).filter(i=>!!i.pos===pos).map(i=>i.t).join('; ');
   listOrder(c).forEach(s=>{
-    const r=rec(c,s.id),g=grouped(c,r).flatMap(x=>x.items);
-    rows.push([s.last,s.first,s.exempt?'befreit':(r.grade??''),r.gradeAt?fmtTs(r.gradeAt):'',obsDays(r).join(', '),g.filter(i=>!i.pos).map(i=>i.t).join('; '),g.filter(i=>i.pos).map(i=>i.t).join('; '),r.note||'',r.absent.map(fmtDate).join(', ')]);
+    const r=rec(c,s.id),gr=r.gr||{};
+    rows.push([s.last,s.first,s.exempt?'befreit':(r.grade??''),...(mt?TN.map(n=>s.exempt?'':(gr[n]??'')):[]),r.gradeAt?fmtTs(r.gradeAt):'',obsDays(r).join(', '),lst(r,false),lst(r,true),r.note||'',r.absent.map(fmtDate).join(', ')]);
   });
   const txt='﻿'+rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(';')).join('\r\n');
   exportFile(`Noten ${c.sport} ${c.klasse}.csv`,txt,'text/csv','csv');
@@ -972,9 +1029,9 @@ function docHtml(c){
     if(!s.exempt){
       const d=[];if(r.gradeAt)d.push('Note vergeben am '+fmtTs(r.gradeAt));if(r.tags.length)d.push(obsLabel(r,'beobachtet am '));if(r.absent.length)d.push('fehlte am '+r.absent.map(fmtDate).join(', '));
       if(d.length)h+=`<p class="dates">${esc(d.join(' · '))}</p>`;
-      const gs=grouped(c,r);
-      if(!gs.length)h+='<p class="none">keine Beobachtungen dokumentiert</p>';
-      gs.forEach(g=>{h+=`<h3>${esc(g.name)}</h3><ul>${g.items.map(i=>`<li>${i.pos?'<span class="plus">+</span> ':''}${esc(i.t)}</li>`).join('')}</ul>`});
+      const one=gs=>{if(!gs.length)h+='<p class="none">keine Beobachtungen dokumentiert</p>';gs.forEach(g=>{h+=`<h3>${esc(g.name)}</h3><ul>${g.items.map(i=>`<li>${i.pos?'<span class="plus">+</span> ':''}${esc(i.t)}</li>`).join('')}</ul>`})};
+      if(multi(c)){const gr=r.gr||{};for(let n=1;n<=termN(c);n++){h+=`<p class="dates"><b>Termin ${n}</b> – ${gr[n]!=null?esc(gradeText(c,gr[n])):'keine Note'}${r.tags.some(x=>tR(x)===n)?' · '+esc(obsLabel(r,'beobachtet am ',n)):''}</p>`;one(grouped(c,r,n))}}
+      else one(grouped(c,r));
       if(r.note)h+=`<p><b>Anmerkung:</b> ${esc(r.note)}</p>`;
     }
     h+='</section>';
@@ -1019,19 +1076,26 @@ document.addEventListener('click',e=>{
   const tagB=e.target.closest('[data-tag]');
   if(tagB){
     const c=course();if(!ui.cur)return;
-    const r=rec(c,ui.cur),id=tagB.dataset.tag,idx=r.tags.findIndex(t=>t.id===id);
+    const r=rec(c,ui.cur),id=tagB.dataset.tag,idx=r.tags.findIndex(t=>t.id===id&&tR(t)===curT(c));
     if(idx>=0&&ui.mode!=='grade'){flash(tagB);return}
     const [cn,...rest]=id.split('::'),k=rest.join('::'),cr=c.raster.find(x=>x.name===cn),it=cr&&cr.items.find(i=>i.k===k);
     if(!it)return;
     snap();
     if(idx>=0)r.tags.splice(idx,1);
-    else r.tags.push({id,c:cn,k,t:it.t,pos:!!it.pos,at:Date.now()});
+    else r.tags.push({id,c:cn,k,t:it.t,pos:!!it.pos,at:Date.now(),...(multi(c)?{r:curT(c)}:{})});
     touch(r);persist();render();return;
   }
   const oB=e.target.closest('[data-orph]');
-  if(oB){if(ui.mode!=='grade'){flash(oB);return}const c=course(),r=rec(c,ui.cur);snap();r.tags=r.tags.filter(t=>t.id!==oB.dataset.orph);touch(r);persist();render();return}
+  if(oB){if(ui.mode!=='grade'){flash(oB);return}const c=course(),r=rec(c,ui.cur);snap();r.tags=r.tags.filter(t=>!(t.id===oB.dataset.orph&&tR(t)===curT(c)));touch(r);persist();render();return}
   const gB=e.target.closest('[data-grade]');
-  if(gB){const c=course(),r=rec(c,ui.cur),g=gB.dataset.grade;snap();if(r.grade===g){r.grade=null;r.gradeAt=null}else{r.grade=g;r.gradeAt=Date.now()}touch(r);persist();render();return}
+  if(gB){const c=course(),r=rec(c,ui.cur),g=gB.dataset.grade;snap();
+    if(gTarget(c)==='final'){if(r.grade===g){r.grade=null;r.gradeAt=null}else{r.grade=g;r.gradeAt=Date.now()}}
+    else{const t=curT(c);r.gr=r.gr||{};r.grAt=r.grAt||{};if(r.gr[t]===g){delete r.gr[t];delete r.grAt[t]}else{r.gr[t]=g;r.grAt[t]=Date.now()}}
+    touch(r);persist();render();return}
+  const gtB=e.target.closest('[data-gt]');
+  if(gtB){ui.gTarget=gtB.dataset.gt;render();return}
+  const tB=e.target.closest('[data-term]');
+  if(tB){const c=course();c.term=+tB.dataset.term;persist();render();return}
   const sb=e.target.closest('[data-sib]');
   if(sb){S.active=sb.dataset.sib;ui.cur=null;ui.markSel=null;if(OVERLAY.includes(ui.mode))ui.mode=ui.prevMode;persist();render();return}
   const oc=e.target.closest('[data-open]');
@@ -1062,6 +1126,8 @@ document.addEventListener('click',e=>{
     case 'saveCourse':saveCourse(a.dataset.edit==='1');break;
     case 'closeModal':closeModal();break;
     case 'draw':openDraw();break;
+    case 'newTerm':startTerm(course());break;
+    case 'dropTerm':dropTerm(course());break;
     case 'drawMinus':{const c=course();c.tables=Math.max(1,(c.tables||6)-1);persist();openDraw();break}
     case 'drawPlus':{const c=course();c.tables=Math.min(30,(c.tables||6)+1);persist();openDraw();break}
     case 'drawGo':{const c=course();const d=(c.draws||{})[today()];if(d&&!confirm('Neu losen? Die bisherige Auslosung von heute wird ersetzt.'))break;doDraw(c);openDraw();break}
@@ -1098,7 +1164,7 @@ document.addEventListener('pointerdown',e=>{
   requestAnimationFrame(()=>{if(lp.el===el)el.classList.add('pressing')});
   lp.t=setTimeout(()=>{
     const c=course();if(!c||!ui.cur){lpCancel();return}
-    const r=rec(c,ui.cur),id=el.dataset.tag||el.dataset.orph,i=r.tags.findIndex(t=>t.id===id);
+    const r=rec(c,ui.cur),id=el.dataset.tag||el.dataset.orph,i=r.tags.findIndex(t=>t.id===id&&tR(t)===curT(c));
     lp.t=null;lp.suppress=true;setTimeout(()=>{lp.suppress=false},700);
     if(i>=0){snap();const k=r.tags[i].k;r.tags.splice(i,1);touch(r);persist();render();toast('Entfernt: '+k)}
     lp.el=null;
